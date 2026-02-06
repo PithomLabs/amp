@@ -281,6 +281,75 @@ func extractLyricsFromHTML(n *html.Node) string {
 	return ""
 }
 
+func (s *LyricsService) ImportFromURL(ctx context.Context, songID int64, rawURL string) (*model.Lyrics, error) {
+	parsed, err := url.Parse(rawURL)
+	if err != nil || parsed.Host != "lrclib.net" {
+		return nil, fmt.Errorf("only lrclib.net URLs are supported")
+	}
+
+	req, err := http.NewRequestWithContext(ctx, "GET", rawURL, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("User-Agent", "AMP/1.0 (https://github.com/amp)")
+
+	resp, err := s.httpClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("lrclib returned status %d", resp.StatusCode)
+	}
+
+	var result lrcResult
+	if strings.HasPrefix(parsed.Path, "/api/search") {
+		var results []struct {
+			PlainLyrics  string `json:"plainLyrics"`
+			SyncedLyrics string `json:"syncedLyrics"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
+			return nil, err
+		}
+		for _, r := range results {
+			if r.PlainLyrics != "" || r.SyncedLyrics != "" {
+				result = lrcResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics}
+				break
+			}
+		}
+	} else {
+		var single struct {
+			PlainLyrics  string `json:"plainLyrics"`
+			SyncedLyrics string `json:"syncedLyrics"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&single); err != nil {
+			return nil, err
+		}
+		result = lrcResult{Plain: single.PlainLyrics, Synced: single.SyncedLyrics}
+	}
+
+	if result.Plain == "" && result.Synced != "" {
+		result.Plain = stripLRCTimestamps(result.Synced)
+	}
+	if result.Plain == "" && result.Synced == "" {
+		return nil, fmt.Errorf("no lyrics found at URL")
+	}
+
+	lyrics := &model.Lyrics{
+		SongID:        songID,
+		Content:       result.Plain,
+		SyncedContent: result.Synced,
+		Source:        "lrclib-import",
+		Status:        "pending",
+	}
+	if err := s.store.Upsert(ctx, lyrics); err != nil {
+		return nil, err
+	}
+
+	return s.store.GetBySongID(ctx, songID)
+}
+
 func extractText(n *html.Node) string {
 	var sb strings.Builder
 	var walk func(*html.Node)

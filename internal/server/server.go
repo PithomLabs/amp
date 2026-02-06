@@ -36,6 +36,7 @@ func NewRouter(db *sql.DB) *chi.Mux {
 			r.Post("/lyrics/fetch", h.FetchLyrics)
 			r.Put("/lyrics/approve", h.ApproveLyrics)
 			r.Put("/lyrics/reject", h.RejectLyrics)
+			r.Post("/lyrics/import-url", h.ImportLyricsURL)
 			r.Put("/lyrics", h.EditLyrics)
 			r.Post("/tags", h.AddSongTag)
 			r.Delete("/tags/{tagId}", h.RemoveSongTag)

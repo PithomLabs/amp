@@ -68,8 +68,15 @@ export function initLyrics(state, emit, on) {
                     const lyrics = await fetchResp.json();
                     displayLyrics(lyrics, song);
                 } else {
-                    contentEl.innerHTML = '<p class="no-lyrics">No lyrics found</p>';
+                    contentEl.innerHTML = `
+                        <p class="no-lyrics">No lyrics found</p>
+                        <div class="import-url-row">
+                            <input type="text" id="import-url-input" class="import-url-input"
+                                   placeholder="Paste LRCLIB URL..." />
+                            <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
+                        </div>`;
                     actionsEl.classList.add('hidden');
+                    wireImportButton(song);
                 }
                 return;
             }
@@ -81,8 +88,15 @@ export function initLyrics(state, emit, on) {
         } catch (e) {
             if (e.name === 'AbortError') return;
             console.error('loadLyrics:', e);
-            contentEl.innerHTML = '<p class="no-lyrics">Error loading lyrics</p>';
+            contentEl.innerHTML = `
+                <p class="no-lyrics">Error loading lyrics</p>
+                <div class="import-url-row">
+                    <input type="text" id="import-url-input" class="import-url-input"
+                           placeholder="Paste LRCLIB URL..." />
+                    <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
+                </div>`;
             actionsEl.classList.add('hidden');
+            wireImportButton(song);
         }
     }
 
@@ -188,11 +202,18 @@ export function initLyrics(state, emit, on) {
         contentEl.innerHTML = `
             <p class="no-lyrics">Lyrics rejected.
                 <a href="#" id="retry-fetch">Retry</a> or paste manually using Edit.
-            </p>`;
+            </p>
+            <div class="import-url-row">
+                <input type="text" id="import-url-input" class="import-url-input"
+                       placeholder="Paste LRCLIB URL..." />
+                <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
+            </div>`;
         actionsEl.classList.remove('hidden');
         btnApprove.style.display = 'none';
         btnReject.style.display = 'none';
         btnEdit.textContent = 'Paste Lyrics';
+
+        wireImportButton(state.currentSong);
 
         document.getElementById('retry-fetch')?.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -232,6 +253,39 @@ export function initLyrics(state, emit, on) {
             }).then(() => loadLyrics(state.currentSong));
         }
     });
+
+    function wireImportButton(song) {
+        const btn = document.getElementById('btn-import-url');
+        const input = document.getElementById('import-url-input');
+        if (!btn || !input) return;
+
+        btn.addEventListener('click', async () => {
+            const url = input.value.trim();
+            if (!url) return;
+            btn.textContent = 'Importing...';
+            btn.disabled = true;
+            try {
+                const resp = await fetch(`/api/songs/${song.id}/lyrics/import-url`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url }),
+                });
+                if (resp.ok) {
+                    const lyrics = await resp.json();
+                    displayLyrics(lyrics, song);
+                } else {
+                    const err = await resp.json();
+                    input.value = '';
+                    input.placeholder = err.error || 'Import failed, try another URL';
+                }
+            } catch {
+                input.placeholder = 'Import failed';
+            } finally {
+                btn.textContent = 'Import';
+                btn.disabled = false;
+            }
+        });
+    }
 
     on('amp:song-selected', ({ song }) => {
         syncedLines = null;

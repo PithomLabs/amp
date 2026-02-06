@@ -559,6 +559,30 @@ body {
     margin-bottom: 4px;
 }
 
+/* Import URL row */
+.import-url-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+    max-width: 500px;
+}
+.import-url-input {
+    flex: 1;
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-size: 0.8rem;
+    outline: none;
+}
+.import-url-input:focus {
+    border-color: var(--accent);
+}
+.btn-import-url {
+    flex-shrink: 0;
+}
+
 /* Responsive */
 @media (max-width: 768px) {
     .split-container { flex-direction: column; }
