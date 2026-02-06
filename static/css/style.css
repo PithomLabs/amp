@@ -348,6 +348,16 @@ body {
 .tag-pill.active[data-category="genre"] { background: var(--tag-genre); color: #fff; }
 .tag-pill.active[data-category="decade"] { background: var(--tag-decade); color: #fff; }
 .tag-pill.active[data-category="custom"] { background: var(--tag-custom); color: #fff; }
+.tag-clear {
+    background: var(--hover-bg);
+    color: var(--text-secondary);
+    border-color: var(--border);
+    font-size: 0.7rem;
+}
+.tag-clear:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+}
 .tag-count { margin-left: 5px; font-size: 0.65rem; opacity: 0.7; }
 
 /* Player controls */
@@ -539,30 +549,6 @@ body {
     color: var(--text-secondary);
     font-size: 0.9rem;
     padding: 40px;
-}
-
-/* Lyrics view mode toggle */
-.lyrics-view-toggle {
-    display: flex;
-    gap: 4px;
-    padding: 0 0 12px;
-    flex-shrink: 0;
-}
-.lyrics-view-toggle.hidden { display: none; }
-.btn-toggle {
-    padding: 4px 12px;
-    font-size: 0.75rem;
-    border-radius: 14px;
-    border: 1px solid var(--border);
-    background: var(--bg-tertiary);
-    color: var(--text-secondary);
-    cursor: pointer;
-    transition: all 0.15s;
-}
-.btn-toggle.active {
-    background: var(--accent);
-    color: #fff;
-    border-color: var(--accent);
 }
 
 /* Synced lyric line highlight */

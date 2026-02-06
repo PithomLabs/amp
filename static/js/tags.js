@@ -21,6 +21,19 @@ export function initTags(state, emit, on) {
         tagBar.innerHTML = '';
         if (allTags.length === 0) return;
 
+        // Show "Clear" button when any tags are active
+        if (state.activeTags.size > 0) {
+            const clearBtn = document.createElement('span');
+            clearBtn.className = 'tag-pill tag-clear';
+            clearBtn.textContent = 'Clear';
+            clearBtn.addEventListener('click', () => {
+                state.activeTags.clear();
+                renderTagBar();
+                emit('amp:filter-changed', { activeTags: state.activeTags });
+            });
+            tagBar.appendChild(clearBtn);
+        }
+
         // Only show genre tags
         const genreTags = allTags.filter(t => t.category === 'genre');
         for (const tag of genreTags) {
@@ -34,14 +47,11 @@ export function initTags(state, emit, on) {
 
             pill.addEventListener('click', () => {
                 if (state.activeTags.has(tag.id)) {
-                    // Deselect: show all songs
-                    state.activeTags.clear();
+                    state.activeTags.delete(tag.id);
                 } else {
-                    // Single-select: clear previous, select this one
-                    state.activeTags.clear();
                     state.activeTags.add(tag.id);
                 }
-                renderTagBar(); // re-render to update active states
+                renderTagBar();
                 emit('amp:filter-changed', { activeTags: state.activeTags });
             });
 
