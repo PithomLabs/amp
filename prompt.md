@@ -56,6 +56,7 @@ git tag -a v0.1.2 -m "sync timed lyrics"
 git tag -a v0.1.3 -m "import lrclib url"
 git tag -a v0.1.4 -m "delete song and lyrics"
 git tag -a v0.1.5 -m "multi select fix"
+git tag -a v0.1.6 -m "sync timed lyrics fix"
 git push origin --tags
 
 

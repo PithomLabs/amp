@@ -602,6 +602,12 @@ body {
 .btn-import-url {
     flex-shrink: 0;
 }
+.import-url-hint {
+    margin: 4px 0 0;
+    font-size: 0.8rem;
+    color: var(--text-secondary, #888);
+    max-width: 500px;
+}
 
 /* Responsive */
 @media (max-width: 768px) {

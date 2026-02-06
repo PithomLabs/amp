@@ -11,6 +11,7 @@ export function initLyrics(state, emit, on) {
     let syncedLines = null;
     let currentLyrics = null;
     let currentSong = null;
+    let lastCurrentTime = 0;
 
     function parseLRC(lrc) {
         const lines = [];
@@ -55,7 +56,8 @@ export function initLyrics(state, emit, on) {
                             <input type="text" id="import-url-input" class="import-url-input"
                                    placeholder="Paste LRCLIB URL..." />
                             <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-                        </div>`;
+                        </div>
+                        <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
                     actionsEl.classList.add('hidden');
                     wireImportButton(song);
                 }
@@ -75,7 +77,8 @@ export function initLyrics(state, emit, on) {
                     <input type="text" id="import-url-input" class="import-url-input"
                            placeholder="Paste LRCLIB URL..." />
                     <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-                </div>`;
+                </div>
+                <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
             actionsEl.classList.add('hidden');
             wireImportButton(song);
         }
@@ -137,12 +140,12 @@ export function initLyrics(state, emit, on) {
         } else {
             actionsEl.classList.add('hidden');
         }
+
+        syncToTime(lastCurrentTime);
     }
 
-    on('amp:timeupdate', ({ currentTime }) => {
+    function syncToTime(currentTime) {
         if (!syncedLines || syncedLines.length === 0) return;
-
-        // Find the active line: last line where time <= currentTime
         let activeIdx = -1;
         for (let i = syncedLines.length - 1; i >= 0; i--) {
             if (syncedLines[i].time <= currentTime) {
@@ -150,7 +153,6 @@ export function initLyrics(state, emit, on) {
                 break;
             }
         }
-
         const lineEls = contentEl.querySelectorAll('.lyric-line[data-time]');
         lineEls.forEach((el, i) => {
             if (i === activeIdx) {
@@ -162,6 +164,11 @@ export function initLyrics(state, emit, on) {
                 el.classList.remove('lyric-active');
             }
         });
+    }
+
+    on('amp:timeupdate', ({ currentTime }) => {
+        lastCurrentTime = currentTime;
+        syncToTime(currentTime);
     });
 
     btnApprove.addEventListener('click', async () => {
@@ -181,7 +188,8 @@ export function initLyrics(state, emit, on) {
                 <input type="text" id="import-url-input" class="import-url-input"
                        placeholder="Paste LRCLIB URL..." />
                 <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-            </div>`;
+            </div>
+            <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
         actionsEl.classList.remove('hidden');
         btnApprove.style.display = 'none';
         btnReject.style.display = 'none';
@@ -241,7 +249,8 @@ export function initLyrics(state, emit, on) {
                     <input type="text" id="import-url-input" class="import-url-input"
                            placeholder="Paste LRCLIB URL..." />
                     <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-                </div>`;
+                </div>
+                <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
             actionsEl.classList.add('hidden');
             wireImportButton(state.currentSong);
             emit('amp:lyrics-deleted', { songId: state.currentSong.id });
