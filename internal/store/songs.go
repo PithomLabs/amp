@@ -74,21 +74,18 @@ func (s *SongStore) ListSongsByTags(ctx context.Context, tagIDs []int64) ([]mode
 	}
 
 	placeholders := strings.Repeat("?,", len(tagIDs)-1) + "?"
-	args := make([]interface{}, len(tagIDs)+1)
+	args := make([]interface{}, len(tagIDs))
 	for i, id := range tagIDs {
 		args[i] = id
 	}
-	args[len(tagIDs)] = len(tagIDs)
 
 	query := `
-		SELECT s.id, s.file_path, s.file_name, s.title, s.artist, s.album, s.genre, s.year, s.duration, s.created_at,
+		SELECT DISTINCT s.id, s.file_path, s.file_name, s.title, s.artist, s.album, s.genre, s.year, s.duration, s.created_at,
 		       COALESCE(l.status, '')
 		FROM songs s
 		LEFT JOIN lyrics l ON s.id = l.song_id
 		JOIN song_tags st ON s.id = st.song_id
 		WHERE st.tag_id IN (` + placeholders + `)
-		GROUP BY s.id
-		HAVING COUNT(DISTINCT st.tag_id) = ?
 		ORDER BY s.file_name
 	`
 

@@ -5,16 +5,12 @@ export function initLyrics(state, emit, on) {
     const btnReject = document.getElementById('btn-reject');
     const btnEdit = document.getElementById('btn-edit');
     const btnDeleteLyrics = document.getElementById('btn-delete-lyrics');
-    const toggleBar = document.getElementById('lyrics-view-toggle');
-    const btnFull = document.getElementById('btn-lyrics-full');
-    const btnSynced = document.getElementById('btn-lyrics-synced');
 
     let editMode = false;
     let fetchController = null;
     let syncedLines = null;
     let currentLyrics = null;
     let currentSong = null;
-    let viewMode = 'full';
 
     function parseLRC(lrc) {
         const lines = [];
@@ -32,22 +28,6 @@ export function initLyrics(state, emit, on) {
         lines.sort((a, b) => a.time - b.time);
         return lines;
     }
-
-    btnFull.addEventListener('click', () => {
-        if (viewMode === 'full') return;
-        viewMode = 'full';
-        btnFull.classList.add('active');
-        btnSynced.classList.remove('active');
-        if (currentLyrics && currentSong) displayLyrics(currentLyrics, currentSong);
-    });
-
-    btnSynced.addEventListener('click', () => {
-        if (viewMode === 'synced') return;
-        viewMode = 'synced';
-        btnSynced.classList.add('active');
-        btnFull.classList.remove('active');
-        if (currentLyrics && currentSong) displayLyrics(currentLyrics, currentSong);
-    });
 
     async function loadLyrics(song) {
         if (fetchController) fetchController.abort();
@@ -106,15 +86,8 @@ export function initLyrics(state, emit, on) {
         currentLyrics = lyrics;
         currentSong = song;
 
-        // Show/hide toggle based on synced content availability
-        if (lyrics.syncedContent) {
-            toggleBar.classList.remove('hidden');
-        } else {
-            toggleBar.classList.add('hidden');
-        }
-
         let formatted;
-        if (viewMode === 'synced' && lyrics.syncedContent) {
+        if (lyrics.syncedContent) {
             syncedLines = parseLRC(lyrics.syncedContent);
             formatted = syncedLines
                 .map(line => `<p class="lyric-line" data-time="${line.time}">${escapeHtml(line.text) || '&nbsp;'}</p>`)
@@ -270,7 +243,6 @@ export function initLyrics(state, emit, on) {
                     <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
                 </div>`;
             actionsEl.classList.add('hidden');
-            toggleBar.classList.add('hidden');
             wireImportButton(state.currentSong);
             emit('amp:lyrics-deleted', { songId: state.currentSong.id });
         }
@@ -283,7 +255,6 @@ export function initLyrics(state, emit, on) {
             syncedLines = null;
             contentEl.innerHTML = '<div class="empty-state"><p>Select a song to view lyrics</p></div>';
             actionsEl.classList.add('hidden');
-            toggleBar.classList.add('hidden');
         }
     });
 
@@ -322,10 +293,6 @@ export function initLyrics(state, emit, on) {
 
     on('amp:song-selected', ({ song }) => {
         syncedLines = null;
-        viewMode = 'full';
-        btnFull.classList.add('active');
-        btnSynced.classList.remove('active');
-        toggleBar.classList.add('hidden');
         loadLyrics(song);
     });
 }
