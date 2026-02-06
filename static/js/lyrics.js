@@ -12,6 +12,8 @@ export function initLyrics(state, emit, on) {
     let currentLyrics = null;
     let currentSong = null;
     let lastCurrentTime = 0;
+    let sourceDuration = 0;
+    let actualDuration = 0;
 
     function parseLRC(lrc) {
         const lines = [];
@@ -78,6 +80,7 @@ export function initLyrics(state, emit, on) {
         editMode = false;
         currentLyrics = lyrics;
         currentSong = song;
+        sourceDuration = lyrics.sourceDuration || 0;
 
         let formatted;
         if (lyrics.syncedContent) {
@@ -156,8 +159,9 @@ export function initLyrics(state, emit, on) {
         });
     }
 
-    on('amp:timeupdate', ({ currentTime }) => {
+    on('amp:timeupdate', ({ currentTime, duration }) => {
         lastCurrentTime = currentTime;
+        actualDuration = duration || 0;
         syncToTime(currentTime);
     });
 
@@ -233,6 +237,8 @@ export function initLyrics(state, emit, on) {
         if (resp.ok) {
             currentLyrics = null;
             syncedLines = null;
+            sourceDuration = 0;
+            actualDuration = 0;
             contentEl.innerHTML = `
                 <p class="no-lyrics">No lyrics found</p>
                 ${importBlockHTML()}`;
@@ -247,6 +253,8 @@ export function initLyrics(state, emit, on) {
             state.currentSong = null;
             currentLyrics = null;
             syncedLines = null;
+            sourceDuration = 0;
+            actualDuration = 0;
             contentEl.innerHTML = '<div class="empty-state"><p>Select a song to view lyrics</p></div>';
             actionsEl.classList.add('hidden');
         }
@@ -341,6 +349,8 @@ export function initLyrics(state, emit, on) {
 
     on('amp:song-selected', ({ song }) => {
         syncedLines = null;
+        sourceDuration = 0;
+        actualDuration = 0;
         loadLyrics(song);
     });
 }

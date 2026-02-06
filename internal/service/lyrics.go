@@ -32,8 +32,9 @@ func (s *LyricsService) GetLyrics(ctx context.Context, songID int64) (*model.Lyr
 }
 
 type LRCResult struct {
-	Plain  string
-	Synced string
+	Plain    string
+	Synced   string
+	Duration float64
 }
 
 func (s *LyricsService) FetchLyrics(ctx context.Context, song *model.Song) (*model.Lyrics, error) {
@@ -50,7 +51,24 @@ func (s *LyricsService) FetchLyrics(ctx context.Context, song *model.Song) (*mod
 	if song.Artist != "" && song.Title != "" {
 		result, err = s.fetchFromLRCLIB(song.Artist, song.Title)
 		if err == nil && (result.Plain != "" || result.Synced != "") {
-			source = "lrclib"
+			// Validate duration if we have one
+			valid := true
+			if song.Duration > 0 && result.Duration > 0 {
+				diff := song.Duration - result.Duration
+				if diff < 0 {
+					diff = -diff
+				}
+				if diff > 15.0 {
+					valid = false
+				}
+			}
+
+			if valid {
+				source = "lrclib"
+			} else {
+				// Mismatch, discard and try search
+				result = LRCResult{}
+			}
 		}
 	}
 
@@ -58,7 +76,7 @@ func (s *LyricsService) FetchLyrics(ctx context.Context, song *model.Song) (*mod
 	if result.Plain == "" && result.Synced == "" {
 		query := buildSearchQuery(song)
 		if query != "" {
-			result, err = s.searchLRCLIB(query)
+			result, err = s.searchLRCLIB(query, song.Duration)
 			if err == nil && (result.Plain != "" || result.Synced != "") {
 				source = "lrclib"
 			}
@@ -88,11 +106,12 @@ func (s *LyricsService) FetchLyrics(ctx context.Context, song *model.Song) (*mod
 	}
 
 	lyrics := &model.Lyrics{
-		SongID:        song.ID,
-		Content:       result.Plain,
-		SyncedContent: result.Synced,
-		Source:        source,
-		Status:        "pending",
+		SongID:         song.ID,
+		Content:        result.Plain,
+		SyncedContent:  result.Synced,
+		SourceDuration: result.Duration,
+		Source:         source,
+		Status:         "pending",
 	}
 	if err := s.store.Upsert(ctx, lyrics); err != nil {
 		return nil, err
@@ -128,6 +147,23 @@ func (s *LyricsService) RejectLyrics(ctx context.Context, songID int64) error {
 
 func (s *LyricsService) EditLyrics(ctx context.Context, songID int64, content string) error {
 	return s.store.UpdateContent(ctx, songID, content)
+}
+
+func (s *LyricsService) LookupSourceDuration(song *model.Song) float64 {
+	if song.Artist != "" && song.Title != "" {
+		result, err := s.fetchFromLRCLIB(song.Artist, song.Title)
+		if err == nil && result.Duration > 0 {
+			return result.Duration
+		}
+	}
+	query := buildSearchQuery(song)
+	if query != "" {
+		result, err := s.searchLRCLIB(query, song.Duration)
+		if err == nil && result.Duration > 0 {
+			return result.Duration
+		}
+	}
+	return 0
 }
 
 func buildSearchQuery(song *model.Song) string {
@@ -171,18 +207,19 @@ func (s *LyricsService) fetchFromLRCLIB(artist, title string) (LRCResult, error)
 	}
 
 	var result struct {
-		PlainLyrics  string `json:"plainLyrics"`
-		SyncedLyrics string `json:"syncedLyrics"`
+		PlainLyrics  string  `json:"plainLyrics"`
+		SyncedLyrics string  `json:"syncedLyrics"`
+		Duration     float64 `json:"duration"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
 		return LRCResult{}, err
 	}
 
-	return LRCResult{Plain: result.PlainLyrics, Synced: result.SyncedLyrics}, nil
+	return LRCResult{Plain: result.PlainLyrics, Synced: result.SyncedLyrics, Duration: result.Duration}, nil
 }
 
 // LRCLIB fuzzy search
-func (s *LyricsService) searchLRCLIB(query string) (LRCResult, error) {
+func (s *LyricsService) searchLRCLIB(query string, targetDuration float64) (LRCResult, error) {
 	u := fmt.Sprintf("https://lrclib.net/api/search?q=%s", url.QueryEscape(query))
 
 	req, err := http.NewRequest("GET", u, nil)
@@ -202,18 +239,45 @@ func (s *LyricsService) searchLRCLIB(query string) (LRCResult, error) {
 	}
 
 	var results []struct {
-		PlainLyrics  string `json:"plainLyrics"`
-		SyncedLyrics string `json:"syncedLyrics"`
+		PlainLyrics  string  `json:"plainLyrics"`
+		SyncedLyrics string  `json:"syncedLyrics"`
+		Duration     float64 `json:"duration"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
 		return LRCResult{}, err
 	}
 
+	var best LRCResult
+	var minDiff float64 = -1
+
 	for _, r := range results {
-		if r.PlainLyrics != "" || r.SyncedLyrics != "" {
-			return LRCResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics}, nil
+		if r.PlainLyrics == "" && r.SyncedLyrics == "" {
+			continue
+		}
+
+		// If no target duration, just take the first valid one
+		if targetDuration == 0 {
+			return LRCResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics, Duration: r.Duration}, nil
+		}
+
+		diff := r.Duration - targetDuration
+		if diff < 0 {
+			diff = -diff
+		}
+
+		// Tolerance: 15 seconds
+		if diff <= 15.0 {
+			if minDiff == -1 || diff < minDiff {
+				minDiff = diff
+				best = LRCResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics, Duration: r.Duration}
+			}
 		}
 	}
+
+	if minDiff != -1 {
+		return best, nil
+	}
+
 	return LRCResult{}, nil
 }
 
@@ -307,27 +371,29 @@ func (s *LyricsService) fetchLRCLIBFromURL(ctx context.Context, rawURL string) (
 	var result LRCResult
 	if strings.HasPrefix(parsed.Path, "/api/search") {
 		var results []struct {
-			PlainLyrics  string `json:"plainLyrics"`
-			SyncedLyrics string `json:"syncedLyrics"`
+			PlainLyrics  string  `json:"plainLyrics"`
+			SyncedLyrics string  `json:"syncedLyrics"`
+			Duration     float64 `json:"duration"`
 		}
 		if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
 			return LRCResult{}, err
 		}
 		for _, r := range results {
 			if r.PlainLyrics != "" || r.SyncedLyrics != "" {
-				result = LRCResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics}
+				result = LRCResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics, Duration: r.Duration}
 				break
 			}
 		}
 	} else {
 		var single struct {
-			PlainLyrics  string `json:"plainLyrics"`
-			SyncedLyrics string `json:"syncedLyrics"`
+			PlainLyrics  string  `json:"plainLyrics"`
+			SyncedLyrics string  `json:"syncedLyrics"`
+			Duration     float64 `json:"duration"`
 		}
 		if err := json.NewDecoder(resp.Body).Decode(&single); err != nil {
 			return LRCResult{}, err
 		}
-		result = LRCResult{Plain: single.PlainLyrics, Synced: single.SyncedLyrics}
+		result = LRCResult{Plain: single.PlainLyrics, Synced: single.SyncedLyrics, Duration: single.Duration}
 	}
 
 	if result.Plain == "" && result.Synced != "" {
@@ -351,11 +417,12 @@ func (s *LyricsService) ImportFromURL(ctx context.Context, songID int64, rawURL 
 	}
 
 	lyrics := &model.Lyrics{
-		SongID:        songID,
-		Content:       result.Plain,
-		SyncedContent: result.Synced,
-		Source:        "lrclib-import",
-		Status:        "pending",
+		SongID:         songID,
+		Content:        result.Plain,
+		SyncedContent:  result.Synced,
+		SourceDuration: result.Duration,
+		Source:         "lrclib-import",
+		Status:         "pending",
 	}
 	if err := s.store.Upsert(ctx, lyrics); err != nil {
 		return nil, err
