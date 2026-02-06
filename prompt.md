@@ -52,4 +52,6 @@ I would like to streamline the metadata workflow, recommend your suggestions. Th
 --------------
 git tag -a v0.1.0 -m "initial commit"
 git tag -a v0.1.1 -m "display tags as genre"
+git tag -a v0.1.2 -m "sync timed lyrics"
+git tag -a v0.1.3 -m "import lrclib url"
 git push origin --tags
