@@ -52,14 +52,9 @@ export function initLyrics(state, emit, on) {
                 } else {
                     contentEl.innerHTML = `
                         <p class="no-lyrics">No lyrics found</p>
-                        <div class="import-url-row">
-                            <input type="text" id="import-url-input" class="import-url-input"
-                                   placeholder="Paste LRCLIB URL..." />
-                            <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-                        </div>
-                        <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
+                        ${importBlockHTML()}`;
                     actionsEl.classList.add('hidden');
-                    wireImportButton(song);
+                    wireSearchAndImport(song);
                 }
                 return;
             }
@@ -73,14 +68,9 @@ export function initLyrics(state, emit, on) {
             console.error('loadLyrics:', e);
             contentEl.innerHTML = `
                 <p class="no-lyrics">Error loading lyrics</p>
-                <div class="import-url-row">
-                    <input type="text" id="import-url-input" class="import-url-input"
-                           placeholder="Paste LRCLIB URL..." />
-                    <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-                </div>
-                <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
+                ${importBlockHTML()}`;
             actionsEl.classList.add('hidden');
-            wireImportButton(song);
+            wireSearchAndImport(song);
         }
     }
 
@@ -173,8 +163,13 @@ export function initLyrics(state, emit, on) {
 
     btnApprove.addEventListener('click', async () => {
         if (!state.currentSong) return;
-        await fetch(`/api/songs/${state.currentSong.id}/lyrics/approve`, { method: 'PUT' });
-        loadLyrics(state.currentSong);
+        const resp = await fetch(`/api/songs/${state.currentSong.id}/lyrics/approve`, { method: 'PUT' });
+        if (resp.ok && currentLyrics) {
+            currentLyrics.status = 'approved';
+            displayLyrics(currentLyrics, currentSong || state.currentSong);
+        } else {
+            loadLyrics(state.currentSong);
+        }
     });
 
     btnReject.addEventListener('click', async () => {
@@ -184,18 +179,13 @@ export function initLyrics(state, emit, on) {
             <p class="no-lyrics">Lyrics rejected.
                 <a href="#" id="retry-fetch">Retry</a> or paste manually using Edit.
             </p>
-            <div class="import-url-row">
-                <input type="text" id="import-url-input" class="import-url-input"
-                       placeholder="Paste LRCLIB URL..." />
-                <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-            </div>
-            <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
+            ${importBlockHTML()}`;
         actionsEl.classList.remove('hidden');
         btnApprove.style.display = 'none';
         btnReject.style.display = 'none';
         btnEdit.textContent = 'Paste Lyrics';
 
-        wireImportButton(state.currentSong);
+        wireSearchAndImport(state.currentSong);
 
         document.getElementById('retry-fetch')?.addEventListener('click', async (e) => {
             e.preventDefault();
@@ -245,14 +235,9 @@ export function initLyrics(state, emit, on) {
             syncedLines = null;
             contentEl.innerHTML = `
                 <p class="no-lyrics">No lyrics found</p>
-                <div class="import-url-row">
-                    <input type="text" id="import-url-input" class="import-url-input"
-                           placeholder="Paste LRCLIB URL..." />
-                    <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
-                </div>
-                <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
+                ${importBlockHTML()}`;
             actionsEl.classList.add('hidden');
-            wireImportButton(state.currentSong);
+            wireSearchAndImport(state.currentSong);
             emit('amp:lyrics-deleted', { songId: state.currentSong.id });
         }
     });
@@ -267,37 +252,91 @@ export function initLyrics(state, emit, on) {
         }
     });
 
-    function wireImportButton(song) {
-        const btn = document.getElementById('btn-import-url');
-        const input = document.getElementById('import-url-input');
-        if (!btn || !input) return;
+    function importBlockHTML() {
+        return `
+            <div class="import-url-row">
+                <input type="text" id="import-url-input" class="import-url-input"
+                       placeholder="Paste LRCLIB URL..." />
+                <button id="btn-search-url" class="btn btn-primary btn-import-url">Search</button>
+            </div>
+            <textarea id="import-preview" class="import-preview" readonly style="display:none"></textarea>
+            <div id="import-action-row" class="import-action-row" style="display:none">
+                <button id="btn-do-import" class="btn btn-primary">Import</button>
+            </div>
+            <p class="import-url-hint">e.g. https://lrclib.net/api/search?q=missing+you+john+waite</p>`;
+    }
 
-        btn.addEventListener('click', async () => {
+    function wireSearchAndImport(song) {
+        const btnSearch = document.getElementById('btn-search-url');
+        const input = document.getElementById('import-url-input');
+        const preview = document.getElementById('import-preview');
+        const actionRow = document.getElementById('import-action-row');
+        const btnImport = document.getElementById('btn-do-import');
+        if (!btnSearch || !input) return;
+
+        btnSearch.addEventListener('click', async () => {
             const url = input.value.trim();
             if (!url) return;
-            btn.textContent = 'Importing...';
-            btn.disabled = true;
+            btnSearch.textContent = 'Searching...';
+            btnSearch.disabled = true;
             try {
-                const resp = await fetch(`/api/songs/${song.id}/lyrics/import-url`, {
+                const resp = await fetch(`/api/songs/${song.id}/lyrics/preview-url`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ url }),
                 });
                 if (resp.ok) {
-                    const lyrics = await resp.json();
-                    displayLyrics(lyrics, song);
+                    const data = await resp.json();
+                    const text = data.syncedLyrics || data.plainLyrics || '';
+                    preview.value = text;
+                    preview.style.display = '';
+                    actionRow.style.display = '';
                 } else {
                     const err = await resp.json();
                     input.value = '';
-                    input.placeholder = err.error || 'Import failed, try another URL';
+                    input.placeholder = err.error || 'Search failed, try another URL';
+                    preview.style.display = 'none';
+                    actionRow.style.display = 'none';
                 }
             } catch {
-                input.placeholder = 'Import failed';
+                input.value = '';
+                input.placeholder = 'Search failed';
+                preview.style.display = 'none';
+                actionRow.style.display = 'none';
             } finally {
-                btn.textContent = 'Import';
-                btn.disabled = false;
+                btnSearch.textContent = 'Search';
+                btnSearch.disabled = false;
             }
         });
+
+        if (btnImport) {
+            btnImport.addEventListener('click', async () => {
+                const url = input.value.trim();
+                if (!url) return;
+                btnImport.textContent = 'Importing...';
+                btnImport.disabled = true;
+                try {
+                    const resp = await fetch(`/api/songs/${song.id}/lyrics/import-url`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ url }),
+                    });
+                    if (resp.ok) {
+                        const lyrics = await resp.json();
+                        displayLyrics(lyrics, song);
+                    } else {
+                        const err = await resp.json();
+                        input.value = '';
+                        input.placeholder = err.error || 'Import failed, try another URL';
+                    }
+                } catch {
+                    input.placeholder = 'Import failed';
+                } finally {
+                    btnImport.textContent = 'Import';
+                    btnImport.disabled = false;
+                }
+            });
+        }
     }
 
     on('amp:song-selected', ({ song }) => {

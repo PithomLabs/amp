@@ -608,6 +608,25 @@ body {
     color: var(--text-secondary, #888);
     max-width: 500px;
 }
+.import-preview {
+    width: 100%;
+    min-height: 200px;
+    max-width: 500px;
+    padding: 12px;
+    margin-top: 8px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--input-bg);
+    color: var(--text-primary);
+    font-family: inherit;
+    font-size: 0.95rem;
+    line-height: 1.8;
+    resize: vertical;
+}
+.import-action-row {
+    margin-top: 8px;
+    max-width: 500px;
+}
 
 /* Responsive */
 @media (max-width: 768px) {
