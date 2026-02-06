@@ -74,6 +74,7 @@ func migrate(db *sql.DB) error {
 	// Migrations that may fail if already applied
 	alterStatements := []string{
 		`ALTER TABLE lyrics ADD COLUMN synced_content TEXT DEFAULT ''`,
+		`ALTER TABLE lyrics ADD COLUMN source_duration REAL DEFAULT 0`,
 	}
 	for _, s := range alterStatements {
 		db.Exec(s) // ignore errors (column may already exist)

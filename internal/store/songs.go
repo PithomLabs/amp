@@ -120,19 +120,24 @@ func (s *SongStore) GetSong(ctx context.Context, id int64) (*model.Song, error) 
 	return &song, nil
 }
 
-func (s *SongStore) DeleteSongsNotInPaths(ctx context.Context, paths []string) error {
+func (s *SongStore) DeleteSongsNotInPaths(ctx context.Context, folderPath string, paths []string) error {
 	if len(paths) == 0 {
-		_, err := s.db.ExecContext(ctx, "DELETE FROM songs")
+		_, err := s.db.ExecContext(ctx,
+			"DELETE FROM songs WHERE file_path LIKE ?",
+			folderPath+"/%")
 		return err
 	}
 
 	placeholders := strings.Repeat("?,", len(paths)-1) + "?"
-	args := make([]interface{}, len(paths))
-	for i, p := range paths {
-		args[i] = p
+	args := make([]interface{}, 0, len(paths)+1)
+	args = append(args, folderPath+"/%")
+	for _, p := range paths {
+		args = append(args, p)
 	}
 
-	_, err := s.db.ExecContext(ctx, "DELETE FROM songs WHERE file_path NOT IN ("+placeholders+")", args...)
+	_, err := s.db.ExecContext(ctx,
+		"DELETE FROM songs WHERE file_path LIKE ? AND file_path NOT IN ("+placeholders+")",
+		args...)
 	return err
 }
 

@@ -26,11 +26,14 @@ function on(name, handler) {
 
 function initTheme() {
     document.documentElement.setAttribute('data-theme', state.theme);
-    document.getElementById('theme-toggle').addEventListener('click', () => {
-        state.theme = state.theme === 'dark' ? 'light' : 'dark';
-        document.documentElement.setAttribute('data-theme', state.theme);
-        localStorage.setItem('amp-theme', state.theme);
-    });
+    const toggle = document.getElementById('theme-toggle');
+    if (toggle) {
+        toggle.addEventListener('click', () => {
+            state.theme = state.theme === 'dark' ? 'light' : 'dark';
+            document.documentElement.setAttribute('data-theme', state.theme);
+            localStorage.setItem('amp-theme', state.theme);
+        });
+    }
 }
 
 function initResizer() {

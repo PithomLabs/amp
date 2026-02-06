@@ -82,7 +82,7 @@ func (s *Scanner) ScanFolder(ctx context.Context, folderPath string) (*ScanResul
 	}
 
 	// Cleanup removed files
-	if err := s.songs.DeleteSongsNotInPaths(ctx, paths); err != nil {
+	if err := s.songs.DeleteSongsNotInPaths(ctx, folderPath, paths); err != nil {
 		log.Printf("cleanup stale songs: %v", err)
 	}
 

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 )
@@ -25,6 +26,17 @@ func (h *Handler) GetLyrics(w http.ResponseWriter, r *http.Request) {
 		}
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
 		return
+	}
+
+	// Backfill sourceDuration for pre-migration cached lrclib lyrics
+	if lyrics.SourceDuration == 0 && lyrics.SyncedContent != "" &&
+		(strings.Contains(lyrics.Source, "lrclib")) {
+		if song, err := h.songStore.GetSong(r.Context(), id); err == nil {
+			if dur := h.lyricsSvc.LookupSourceDuration(song); dur > 0 {
+				lyrics.SourceDuration = dur
+				h.lyricsStore.UpdateSourceDuration(r.Context(), id, dur)
+			}
+		}
 	}
 
 	writeJSON(w, http.StatusOK, lyrics)
@@ -97,9 +109,10 @@ func (h *Handler) PreviewLyricsURL(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]string{
-		"plainLyrics":  result.Plain,
-		"syncedLyrics": result.Synced,
+	writeJSON(w, http.StatusOK, map[string]interface{}{
+		"plainLyrics":    result.Plain,
+		"syncedLyrics":   result.Synced,
+		"sourceDuration": result.Duration,
 	})
 }
 
