@@ -3,10 +3,7 @@ export function initLyrics(state, emit, on) {
     const actionsEl = document.getElementById('lyrics-actions');
     const btnApprove = document.getElementById('btn-approve');
     const btnReject = document.getElementById('btn-reject');
-    const btnEdit = document.getElementById('btn-edit');
     const btnDeleteLyrics = document.getElementById('btn-delete-lyrics');
-
-    let editMode = false;
     let fetchController = null;
     let syncedLines = null;
     let currentLyrics = null;
@@ -77,7 +74,6 @@ export function initLyrics(state, emit, on) {
     }
 
     function displayLyrics(lyrics, song) {
-        editMode = false;
         currentLyrics = lyrics;
         currentSong = song;
         sourceDuration = lyrics.sourceDuration || 0;
@@ -124,12 +120,10 @@ export function initLyrics(state, emit, on) {
             actionsEl.classList.remove('hidden');
             btnApprove.style.display = '';
             btnReject.style.display = '';
-            btnEdit.textContent = 'Edit';
         } else if (lyrics.status === 'approved') {
             actionsEl.classList.remove('hidden');
             btnApprove.style.display = 'none';
             btnReject.style.display = 'none';
-            btnEdit.textContent = 'Edit';
         } else {
             actionsEl.classList.add('hidden');
         }
@@ -181,14 +175,12 @@ export function initLyrics(state, emit, on) {
         await fetch(`/api/songs/${state.currentSong.id}/lyrics/reject`, { method: 'PUT' });
         contentEl.innerHTML = `
             <p class="no-lyrics">Lyrics rejected.
-                <a href="#" id="retry-fetch">Retry</a> or paste manually using Edit.
+                <a href="#" id="retry-fetch">Retry</a> or paste manually below.
             </p>
             ${importBlockHTML()}`;
         actionsEl.classList.remove('hidden');
         btnApprove.style.display = 'none';
         btnReject.style.display = 'none';
-        btnEdit.textContent = 'Paste Lyrics';
-
         wireSearchAndImport(state.currentSong);
 
         document.getElementById('retry-fetch')?.addEventListener('click', async (e) => {
@@ -203,31 +195,6 @@ export function initLyrics(state, emit, on) {
                 contentEl.innerHTML = '<p class="no-lyrics">Still no lyrics found</p>';
             }
         });
-    });
-
-    btnEdit.addEventListener('click', () => {
-        if (!state.currentSong) return;
-        if (!editMode) {
-            const lyricsBody = contentEl.querySelector('.lyrics-body');
-            const text = lyricsBody
-                ? [...lyricsBody.querySelectorAll('.lyric-line')].map(p => p.textContent).join('\n')
-                : '';
-            if (lyricsBody) {
-                lyricsBody.innerHTML = `<textarea class="lyrics-editor">${escapeHtml(text)}</textarea>`;
-            } else {
-                contentEl.innerHTML = `<div class="lyrics-body"><textarea class="lyrics-editor"></textarea></div>`;
-            }
-            btnEdit.textContent = 'Save';
-            editMode = true;
-        } else {
-            const textarea = contentEl.querySelector('.lyrics-editor');
-            if (!textarea) return;
-            fetch(`/api/songs/${state.currentSong.id}/lyrics`, {
-                method: 'PUT',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content: textarea.value }),
-            }).then(() => loadLyrics(state.currentSong));
-        }
     });
 
     btnDeleteLyrics.addEventListener('click', async () => {
