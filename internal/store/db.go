@@ -67,5 +67,22 @@ func migrate(db *sql.DB) error {
 			return err
 		}
 	}
-	return tx.Commit()
+	if err := tx.Commit(); err != nil {
+		return err
+	}
+
+	// Migrations that may fail if already applied
+	alterStatements := []string{
+		`ALTER TABLE lyrics ADD COLUMN synced_content TEXT DEFAULT ''`,
+	}
+	for _, s := range alterStatements {
+		db.Exec(s) // ignore errors (column may already exist)
+	}
+
+	// Additional tables
+	_, err = db.Exec(`CREATE TABLE IF NOT EXISTS settings (
+		key   TEXT PRIMARY KEY,
+		value TEXT NOT NULL
+	)`)
+	return err
 }

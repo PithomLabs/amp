@@ -31,6 +31,11 @@ func (s *LyricsService) GetLyrics(ctx context.Context, songID int64) (*model.Lyr
 	return s.store.GetBySongID(ctx, songID)
 }
 
+type lrcResult struct {
+	Plain  string
+	Synced string
+}
+
 func (s *LyricsService) FetchLyrics(ctx context.Context, song *model.Song) (*model.Lyrics, error) {
 	// Check cache first
 	existing, err := s.store.GetBySongID(ctx, song.ID)
@@ -38,53 +43,79 @@ func (s *LyricsService) FetchLyrics(ctx context.Context, song *model.Song) (*mod
 		return existing, nil
 	}
 
-	var content, source string
+	var result lrcResult
+	var source string
 
 	// 1. Try LRCLIB (primary)
 	if song.Artist != "" && song.Title != "" {
-		content, err = s.fetchFromLRCLIB(song.Artist, song.Title)
-		if err == nil && content != "" {
+		result, err = s.fetchFromLRCLIB(song.Artist, song.Title)
+		if err == nil && (result.Plain != "" || result.Synced != "") {
 			source = "lrclib"
 		}
 	}
 
 	// 2. Try LRCLIB fuzzy search
-	if content == "" {
+	if result.Plain == "" && result.Synced == "" {
 		query := buildSearchQuery(song)
 		if query != "" {
-			content, err = s.searchLRCLIB(query)
-			if err == nil && content != "" {
+			result, err = s.searchLRCLIB(query)
+			if err == nil && (result.Plain != "" || result.Synced != "") {
 				source = "lrclib"
 			}
 		}
 	}
 
-	// 3. Fallback to Google scrape
-	if content == "" {
+	// 3. Fallback to Google scrape (plain only)
+	if result.Plain == "" && result.Synced == "" {
 		query := buildSearchQuery(song)
 		if query != "" {
-			content, err = s.fetchFromGoogle(query)
-			if err == nil && content != "" {
+			var googleContent string
+			googleContent, err = s.fetchFromGoogle(query)
+			if err == nil && googleContent != "" {
+				result.Plain = googleContent
 				source = "google"
 			}
 		}
 	}
 
-	if content == "" {
+	if result.Plain == "" && result.Synced == "" {
 		return nil, fmt.Errorf("no lyrics found")
 	}
 
+	// If we only have synced, derive plain text from it by stripping timestamps
+	if result.Plain == "" && result.Synced != "" {
+		result.Plain = stripLRCTimestamps(result.Synced)
+	}
+
 	lyrics := &model.Lyrics{
-		SongID:  song.ID,
-		Content: content,
-		Source:  source,
-		Status:  "pending",
+		SongID:        song.ID,
+		Content:       result.Plain,
+		SyncedContent: result.Synced,
+		Source:        source,
+		Status:        "pending",
 	}
 	if err := s.store.Upsert(ctx, lyrics); err != nil {
 		return nil, err
 	}
 
 	return s.store.GetBySongID(ctx, song.ID)
+}
+
+func stripLRCTimestamps(lrc string) string {
+	var lines []string
+	for _, line := range strings.Split(lrc, "\n") {
+		// Remove [mm:ss.xx] prefixes
+		clean := line
+		for strings.HasPrefix(clean, "[") {
+			idx := strings.Index(clean, "]")
+			if idx == -1 {
+				break
+			}
+			clean = clean[idx+1:]
+		}
+		lines = append(lines, clean)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (s *LyricsService) ApproveLyrics(ctx context.Context, songID int64) error {
@@ -116,27 +147,27 @@ func buildSearchQuery(song *model.Song) string {
 }
 
 // LRCLIB exact match
-func (s *LyricsService) fetchFromLRCLIB(artist, title string) (string, error) {
+func (s *LyricsService) fetchFromLRCLIB(artist, title string) (lrcResult, error) {
 	u := fmt.Sprintf("https://lrclib.net/api/get?artist_name=%s&track_name=%s",
 		url.QueryEscape(artist), url.QueryEscape(title))
 
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
-		return "", err
+		return lrcResult{}, err
 	}
 	req.Header.Set("User-Agent", "AMP/1.0 (https://github.com/amp)")
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return lrcResult{}, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode == http.StatusNotFound {
-		return "", nil
+		return lrcResult{}, nil
 	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("lrclib status: %d", resp.StatusCode)
+		return lrcResult{}, fmt.Errorf("lrclib status: %d", resp.StatusCode)
 	}
 
 	var result struct {
@@ -144,33 +175,30 @@ func (s *LyricsService) fetchFromLRCLIB(artist, title string) (string, error) {
 		SyncedLyrics string `json:"syncedLyrics"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
-		return "", err
+		return lrcResult{}, err
 	}
 
-	if result.PlainLyrics != "" {
-		return result.PlainLyrics, nil
-	}
-	return result.SyncedLyrics, nil
+	return lrcResult{Plain: result.PlainLyrics, Synced: result.SyncedLyrics}, nil
 }
 
 // LRCLIB fuzzy search
-func (s *LyricsService) searchLRCLIB(query string) (string, error) {
+func (s *LyricsService) searchLRCLIB(query string) (lrcResult, error) {
 	u := fmt.Sprintf("https://lrclib.net/api/search?q=%s", url.QueryEscape(query))
 
 	req, err := http.NewRequest("GET", u, nil)
 	if err != nil {
-		return "", err
+		return lrcResult{}, err
 	}
 	req.Header.Set("User-Agent", "AMP/1.0 (https://github.com/amp)")
 
 	resp, err := s.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return lrcResult{}, err
 	}
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		return "", nil
+		return lrcResult{}, nil
 	}
 
 	var results []struct {
@@ -178,18 +206,15 @@ func (s *LyricsService) searchLRCLIB(query string) (string, error) {
 		SyncedLyrics string `json:"syncedLyrics"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&results); err != nil {
-		return "", err
+		return lrcResult{}, err
 	}
 
 	for _, r := range results {
-		if r.PlainLyrics != "" {
-			return r.PlainLyrics, nil
-		}
-		if r.SyncedLyrics != "" {
-			return r.SyncedLyrics, nil
+		if r.PlainLyrics != "" || r.SyncedLyrics != "" {
+			return lrcResult{Plain: r.PlainLyrics, Synced: r.SyncedLyrics}, nil
 		}
 	}
-	return "", nil
+	return lrcResult{}, nil
 }
 
 // Google scrape fallback

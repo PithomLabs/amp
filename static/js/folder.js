@@ -97,6 +97,29 @@ export function initFolder(state, emit, on) {
             closeModal();
         }
     });
+
+    // Auto-load last folder
+    fetch('/api/settings/last-folder')
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(({ path }) => {
+            currentPath = path;
+            selectBtn.textContent = 'Scanning...';
+            selectBtn.disabled = true;
+            return fetch('/api/folders/select', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ path }),
+            });
+        })
+        .then(r => r.ok ? r.json() : Promise.reject())
+        .then(result => {
+            emit('amp:folder-selected', { path: currentPath, songCount: result.songCount });
+        })
+        .catch(() => {}) // No saved folder, user picks manually
+        .finally(() => {
+            selectBtn.textContent = 'Select This Folder';
+            selectBtn.disabled = false;
+        });
 }
 
 function escapeHtml(text) {

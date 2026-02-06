@@ -41,11 +41,13 @@ export function initPlaylist(state, emit, on) {
 
             const title = song.title || song.fileName.replace(/\.mp3$/i, '');
             const artist = song.artist || '';
+            const meta = [song.album, song.year].filter(Boolean).join(' \u00b7 ');
 
             li.innerHTML = `
                 <div class="song-info">
                     <span class="song-title">${escapeHtml(title)}</span>
                     ${artist ? `<span class="song-artist">${escapeHtml(artist)}</span>` : ''}
+                    ${meta ? `<span class="song-meta">${escapeHtml(meta)}</span>` : ''}
                 </div>
                 ${statusDot}
             `;

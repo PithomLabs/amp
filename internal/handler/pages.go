@@ -10,28 +10,31 @@ import (
 )
 
 type Handler struct {
-	db          *sql.DB
-	songStore   *store.SongStore
-	lyricsStore *store.LyricsStore
-	tagStore    *store.TagStore
-	scanner     *service.Scanner
-	lyricsSvc   *service.LyricsService
+	db            *sql.DB
+	songStore     *store.SongStore
+	lyricsStore   *store.LyricsStore
+	tagStore      *store.TagStore
+	settingsStore *store.SettingsStore
+	scanner       *service.Scanner
+	lyricsSvc     *service.LyricsService
 }
 
 func New(db *sql.DB) *Handler {
 	ss := store.NewSongStore(db)
 	ls := store.NewLyricsStore(db)
 	ts := store.NewTagStore(db)
+	sets := store.NewSettingsStore(db)
 	tagger := service.NewTagger(ts)
 	scanner := service.NewScanner(ss, tagger)
 	lyricsSvc := service.NewLyricsService(ls)
 	return &Handler{
-		db:          db,
-		songStore:   ss,
-		lyricsStore: ls,
-		tagStore:    ts,
-		scanner:     scanner,
-		lyricsSvc:   lyricsSvc,
+		db:            db,
+		songStore:     ss,
+		lyricsStore:   ls,
+		tagStore:      ts,
+		settingsStore: sets,
+		scanner:       scanner,
+		lyricsSvc:     lyricsSvc,
 	}
 }
 

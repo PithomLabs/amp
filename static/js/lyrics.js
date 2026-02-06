@@ -4,8 +4,49 @@ export function initLyrics(state, emit, on) {
     const btnApprove = document.getElementById('btn-approve');
     const btnReject = document.getElementById('btn-reject');
     const btnEdit = document.getElementById('btn-edit');
+    const toggleBar = document.getElementById('lyrics-view-toggle');
+    const btnFull = document.getElementById('btn-lyrics-full');
+    const btnSynced = document.getElementById('btn-lyrics-synced');
+
     let editMode = false;
     let fetchController = null;
+    let syncedLines = null;
+    let currentLyrics = null;
+    let currentSong = null;
+    let viewMode = 'full';
+
+    function parseLRC(lrc) {
+        const lines = [];
+        const regex = /\[(\d{2}):(\d{2})\.(\d{2,3})\](.*)/;
+        for (const raw of lrc.split('\n')) {
+            const m = raw.match(regex);
+            if (m) {
+                const min = parseInt(m[1], 10);
+                const sec = parseInt(m[2], 10);
+                const ms = m[3].length === 2 ? parseInt(m[3], 10) * 10 : parseInt(m[3], 10);
+                const time = min * 60 + sec + ms / 1000;
+                lines.push({ time, text: m[4] });
+            }
+        }
+        lines.sort((a, b) => a.time - b.time);
+        return lines;
+    }
+
+    btnFull.addEventListener('click', () => {
+        if (viewMode === 'full') return;
+        viewMode = 'full';
+        btnFull.classList.add('active');
+        btnSynced.classList.remove('active');
+        if (currentLyrics && currentSong) displayLyrics(currentLyrics, currentSong);
+    });
+
+    btnSynced.addEventListener('click', () => {
+        if (viewMode === 'synced') return;
+        viewMode = 'synced';
+        btnSynced.classList.add('active');
+        btnFull.classList.remove('active');
+        if (currentLyrics && currentSong) displayLyrics(currentLyrics, currentSong);
+    });
 
     async function loadLyrics(song) {
         if (fetchController) fetchController.abort();
@@ -47,11 +88,29 @@ export function initLyrics(state, emit, on) {
 
     function displayLyrics(lyrics, song) {
         editMode = false;
+        currentLyrics = lyrics;
+        currentSong = song;
 
-        const formatted = lyrics.content
-            .split('\n')
-            .map(line => `<p class="lyric-line">${escapeHtml(line) || '&nbsp;'}</p>`)
-            .join('');
+        // Show/hide toggle based on synced content availability
+        if (lyrics.syncedContent) {
+            toggleBar.classList.remove('hidden');
+        } else {
+            toggleBar.classList.add('hidden');
+        }
+
+        let formatted;
+        if (viewMode === 'synced' && lyrics.syncedContent) {
+            syncedLines = parseLRC(lyrics.syncedContent);
+            formatted = syncedLines
+                .map(line => `<p class="lyric-line" data-time="${line.time}">${escapeHtml(line.text) || '&nbsp;'}</p>`)
+                .join('');
+        } else {
+            syncedLines = null;
+            formatted = lyrics.content
+                .split('\n')
+                .map(line => `<p class="lyric-line">${escapeHtml(line) || '&nbsp;'}</p>`)
+                .join('');
+        }
 
         const statusClass = lyrics.status === 'pending' ? 'lyrics-pending-badge' :
                             lyrics.status === 'approved' ? 'lyrics-approved-badge' : '';
@@ -63,10 +122,15 @@ export function initLyrics(state, emit, on) {
             : '';
 
         const title = song.title || song.fileName.replace(/\.mp3$/i, '');
+        const metaParts = [song.artist, song.album, song.year, song.genre].filter(Boolean);
+        const metaLine = metaParts.length > 0
+            ? `<div class="lyrics-song-meta">${escapeHtml(metaParts.join(' \u00b7 '))}</div>`
+            : '';
 
         contentEl.innerHTML = `
             <div class="lyrics-header">
                 <h3>${escapeHtml(title)}</h3>
+                ${metaLine}
                 <div class="lyrics-meta">${statusBadge} ${sourceLabel}</div>
             </div>
             <div class="lyrics-body">${formatted}</div>
@@ -86,6 +150,31 @@ export function initLyrics(state, emit, on) {
             actionsEl.classList.add('hidden');
         }
     }
+
+    on('amp:timeupdate', ({ currentTime }) => {
+        if (!syncedLines || syncedLines.length === 0) return;
+
+        // Find the active line: last line where time <= currentTime
+        let activeIdx = -1;
+        for (let i = syncedLines.length - 1; i >= 0; i--) {
+            if (syncedLines[i].time <= currentTime) {
+                activeIdx = i;
+                break;
+            }
+        }
+
+        const lineEls = contentEl.querySelectorAll('.lyric-line[data-time]');
+        lineEls.forEach((el, i) => {
+            if (i === activeIdx) {
+                if (!el.classList.contains('lyric-active')) {
+                    el.classList.add('lyric-active');
+                    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+            } else {
+                el.classList.remove('lyric-active');
+            }
+        });
+    });
 
     btnApprove.addEventListener('click', async () => {
         if (!state.currentSong) return;
@@ -108,7 +197,6 @@ export function initLyrics(state, emit, on) {
         document.getElementById('retry-fetch')?.addEventListener('click', async (e) => {
             e.preventDefault();
             contentEl.innerHTML = '<p class="lyrics-loading">Retrying...</p>';
-            // Delete existing and re-fetch
             const song = state.currentSong;
             const resp = await fetch(`/api/songs/${song.id}/lyrics/fetch`, { method: 'POST' });
             if (resp.ok) {
@@ -145,7 +233,14 @@ export function initLyrics(state, emit, on) {
         }
     });
 
-    on('amp:song-selected', ({ song }) => loadLyrics(song));
+    on('amp:song-selected', ({ song }) => {
+        syncedLines = null;
+        viewMode = 'full';
+        btnFull.classList.add('active');
+        btnSynced.classList.remove('active');
+        toggleBar.classList.add('hidden');
+        loadLyrics(song);
+    });
 }
 
 function escapeHtml(text) {

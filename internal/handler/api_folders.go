@@ -84,5 +84,17 @@ func (h *Handler) SelectFolder(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Save last selected folder
+	h.settingsStore.Set(r.Context(), "last_folder", absPath)
+
 	writeJSON(w, http.StatusOK, result)
+}
+
+func (h *Handler) GetLastFolder(w http.ResponseWriter, r *http.Request) {
+	val, err := h.settingsStore.Get(r.Context(), "last_folder")
+	if err != nil {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "no saved folder"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"path": val})
 }
