@@ -26,6 +26,7 @@ func NewRouter(db *sql.DB) *chi.Mux {
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/folders/browse", h.BrowseFolders)
 		r.Post("/folders/select", h.SelectFolder)
+		r.Get("/settings/last-folder", h.GetLastFolder)
 
 		r.Get("/songs", h.ListSongs)
 		r.Route("/songs/{id}", func(r chi.Router) {

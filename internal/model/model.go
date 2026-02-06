@@ -18,13 +18,14 @@ type Song struct {
 }
 
 type Lyrics struct {
-	ID         int64      `json:"id"`
-	SongID     int64      `json:"songId"`
-	Content    string     `json:"content"`
-	Source     string     `json:"source"`
-	Status     string     `json:"status"`
-	FetchedAt  time.Time  `json:"fetchedAt"`
-	ReviewedAt *time.Time `json:"reviewedAt,omitempty"`
+	ID            int64      `json:"id"`
+	SongID        int64      `json:"songId"`
+	Content       string     `json:"content"`
+	SyncedContent string     `json:"syncedContent,omitempty"`
+	Source        string     `json:"source"`
+	Status        string     `json:"status"`
+	FetchedAt     time.Time  `json:"fetchedAt"`
+	ReviewedAt    *time.Time `json:"reviewedAt,omitempty"`
 }
 
 type Tag struct {

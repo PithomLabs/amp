@@ -47,3 +47,9 @@ recurse subfolders
 left panel should be wider but should be sizable with a vertical line control
 
 I would like to streamline the metadata workflow, recommend your suggestions. The goal is to make this process minimal, efficient and fun
+
+
+--------------
+git tag -a v0.1.0 -m "initial commit"
+git tag -a v0.1.1 -m "display tags as genre"
+git push origin --tags

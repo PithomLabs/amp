@@ -98,6 +98,7 @@ export function initPlayer(state, emit, on) {
         if (!isSeeking && audio.duration) {
             seekBar.value = (audio.currentTime / audio.duration) * 1000;
             timeCurrent.textContent = formatTime(audio.currentTime);
+            emit('amp:timeupdate', { currentTime: audio.currentTime, duration: audio.duration });
         }
     });
 
