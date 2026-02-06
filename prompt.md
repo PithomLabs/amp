@@ -58,6 +58,7 @@ git tag -a v0.1.4 -m "delete song and lyrics"
 git tag -a v0.1.5 -m "multi select fix"
 git tag -a v0.1.6 -m "sync timed lyrics fix, import lyrics"
 git tag -a v0.1.7 -m "modernize look and feel"
+git tag -a v0.1.8 -m "embed UI"
 git push origin --tags
 
 

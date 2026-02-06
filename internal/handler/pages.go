@@ -2,6 +2,7 @@ package handler
 
 import (
 	"database/sql"
+	"embed"
 	"html/template"
 	"net/http"
 
@@ -11,6 +12,7 @@ import (
 
 type Handler struct {
 	db            *sql.DB
+	templateFiles embed.FS
 	songStore     *store.SongStore
 	lyricsStore   *store.LyricsStore
 	tagStore      *store.TagStore
@@ -19,7 +21,7 @@ type Handler struct {
 	lyricsSvc     *service.LyricsService
 }
 
-func New(db *sql.DB) *Handler {
+func New(db *sql.DB, templateFiles embed.FS) *Handler {
 	ss := store.NewSongStore(db)
 	ls := store.NewLyricsStore(db)
 	ts := store.NewTagStore(db)
@@ -29,6 +31,7 @@ func New(db *sql.DB) *Handler {
 	lyricsSvc := service.NewLyricsService(ls)
 	return &Handler{
 		db:            db,
+		templateFiles: templateFiles,
 		songStore:     ss,
 		lyricsStore:   ls,
 		tagStore:      ts,
@@ -39,7 +42,7 @@ func New(db *sql.DB) *Handler {
 }
 
 func (h *Handler) ServeIndex(w http.ResponseWriter, r *http.Request) {
-	tmpl, err := template.ParseFiles("templates/index.html")
+	tmpl, err := template.ParseFS(h.templateFiles, "templates/index.html")
 	if err != nil {
 		http.Error(w, "template error", http.StatusInternalServerError)
 		return

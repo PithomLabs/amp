@@ -2,6 +2,7 @@ package server
 
 import (
 	"database/sql"
+	"embed"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -10,18 +11,18 @@ import (
 	"amp/internal/handler"
 )
 
-func NewRouter(db *sql.DB) *chi.Mux {
+func NewRouter(db *sql.DB, staticFiles embed.FS, templateFiles embed.FS) *chi.Mux {
 	r := chi.NewRouter()
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
 	r.Use(middleware.Compress(5))
 
-	h := handler.New(db)
+	h := handler.New(db, templateFiles)
 
 	r.Get("/", h.ServeIndex)
 
-	fileServer := http.FileServer(http.Dir("./static"))
-	r.Handle("/static/*", http.StripPrefix("/static/", fileServer))
+	fileServer := http.FileServer(http.FS(staticFiles))
+	r.Handle("/static/*", fileServer)
 
 	r.Route("/api", func(r chi.Router) {
 		r.Get("/folders/browse", h.BrowseFolders)
