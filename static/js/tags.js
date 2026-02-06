@@ -62,6 +62,10 @@ export function initTags(state, emit, on) {
             }
         } catch (_) {}
 
+        // Remove previous delete section if any
+        const oldDelete = popover.querySelector('.popover-delete');
+        if (oldDelete) oldDelete.remove();
+
         popover.classList.remove('hidden');
 
         // Position with viewport clamping
@@ -86,6 +90,23 @@ export function initTags(state, emit, on) {
                 // Re-trigger popover to refresh
                 emit('amp:show-tag-popover', { song, x, y });
             });
+        });
+
+        // Add delete song option
+        const deleteSection = document.createElement('div');
+        deleteSection.className = 'popover-delete';
+        deleteSection.innerHTML = '<button class="popover-delete-btn">Delete Song</button>';
+        popover.appendChild(deleteSection);
+
+        deleteSection.querySelector('.popover-delete-btn').addEventListener('click', async () => {
+            const title = song.title || song.fileName.replace(/\.mp3$/i, '');
+            if (!confirm(`Delete "${title}" from library?`)) return;
+            const resp = await fetch(`/api/songs/${song.id}`, { method: 'DELETE' });
+            if (resp.ok) {
+                popover.classList.add('hidden');
+                popoverSong = null;
+                emit('amp:song-deleted', { songId: song.id });
+            }
         });
 
         popoverInput.value = '';

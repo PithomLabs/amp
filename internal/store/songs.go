@@ -139,6 +139,11 @@ func (s *SongStore) DeleteSongsNotInPaths(ctx context.Context, paths []string) e
 	return err
 }
 
+func (s *SongStore) DeleteSong(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM songs WHERE id = ?", id)
+	return err
+}
+
 func (s *SongStore) UpdateDuration(ctx context.Context, id int64, duration float64) error {
 	_, err := s.db.ExecContext(ctx, "UPDATE songs SET duration = ? WHERE id = ?", duration, id)
 	return err
