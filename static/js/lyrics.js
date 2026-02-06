@@ -4,6 +4,7 @@ export function initLyrics(state, emit, on) {
     const btnApprove = document.getElementById('btn-approve');
     const btnReject = document.getElementById('btn-reject');
     const btnEdit = document.getElementById('btn-edit');
+    const btnDeleteLyrics = document.getElementById('btn-delete-lyrics');
     const toggleBar = document.getElementById('lyrics-view-toggle');
     const btnFull = document.getElementById('btn-lyrics-full');
     const btnSynced = document.getElementById('btn-lyrics-synced');
@@ -251,6 +252,38 @@ export function initLyrics(state, emit, on) {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ content: textarea.value }),
             }).then(() => loadLyrics(state.currentSong));
+        }
+    });
+
+    btnDeleteLyrics.addEventListener('click', async () => {
+        if (!state.currentSong) return;
+        if (!confirm('Delete lyrics for this song?')) return;
+        const resp = await fetch(`/api/songs/${state.currentSong.id}/lyrics`, { method: 'DELETE' });
+        if (resp.ok) {
+            currentLyrics = null;
+            syncedLines = null;
+            contentEl.innerHTML = `
+                <p class="no-lyrics">No lyrics found</p>
+                <div class="import-url-row">
+                    <input type="text" id="import-url-input" class="import-url-input"
+                           placeholder="Paste LRCLIB URL..." />
+                    <button id="btn-import-url" class="btn btn-primary btn-import-url">Import</button>
+                </div>`;
+            actionsEl.classList.add('hidden');
+            toggleBar.classList.add('hidden');
+            wireImportButton(state.currentSong);
+            emit('amp:lyrics-deleted', { songId: state.currentSong.id });
+        }
+    });
+
+    on('amp:song-deleted', ({ songId }) => {
+        if (state.currentSong && state.currentSong.id === songId) {
+            state.currentSong = null;
+            currentLyrics = null;
+            syncedLines = null;
+            contentEl.innerHTML = '<div class="empty-state"><p>Select a song to view lyrics</p></div>';
+            actionsEl.classList.add('hidden');
+            toggleBar.classList.add('hidden');
         }
     });
 

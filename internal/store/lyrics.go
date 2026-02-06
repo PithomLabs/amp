@@ -55,3 +55,8 @@ func (s *LyricsStore) UpdateContent(ctx context.Context, songID int64, content s
 		content, songID)
 	return err
 }
+
+func (s *LyricsStore) DeleteBySongID(ctx context.Context, songID int64) error {
+	_, err := s.db.ExecContext(ctx, "DELETE FROM lyrics WHERE song_id = ?", songID)
+	return err
+}

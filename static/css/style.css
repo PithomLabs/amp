@@ -227,6 +227,20 @@ body {
 .lyrics-approved { background: var(--success); }
 .lyrics-rejected { background: var(--danger); }
 
+/* Song delete button - visible on hover */
+.btn-delete-song {
+    opacity: 0;
+    transition: opacity 0.15s;
+    flex-shrink: 0;
+    padding: 4px;
+}
+.playlist-item:hover .btn-delete-song {
+    opacity: 1;
+}
+.btn-delete-song:hover {
+    color: var(--danger);
+}
+
 /* Lyrics panel */
 .lyrics-header { margin-bottom: 16px; }
 .lyrics-header h3 { font-size: 1rem; margin-bottom: 4px; }
@@ -495,6 +509,26 @@ body {
     outline: none;
 }
 .popover-input:focus { border-color: var(--accent); }
+
+/* Delete option in popover */
+.popover-delete {
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+}
+.popover-delete-btn {
+    background: none;
+    border: none;
+    color: var(--danger);
+    cursor: pointer;
+    font-size: 0.8rem;
+    padding: 4px 0;
+    width: 100%;
+    text-align: left;
+}
+.popover-delete-btn:hover {
+    text-decoration: underline;
+}
 
 /* Empty states */
 .empty-state {

@@ -31,8 +31,10 @@ func NewRouter(db *sql.DB) *chi.Mux {
 		r.Get("/songs", h.ListSongs)
 		r.Route("/songs/{id}", func(r chi.Router) {
 			r.Get("/", h.GetSong)
+			r.Delete("/", h.DeleteSong)
 			r.Get("/stream", h.StreamSong)
 			r.Get("/lyrics", h.GetLyrics)
+			r.Delete("/lyrics", h.DeleteLyrics)
 			r.Post("/lyrics/fetch", h.FetchLyrics)
 			r.Put("/lyrics/approve", h.ApproveLyrics)
 			r.Put("/lyrics/reject", h.RejectLyrics)

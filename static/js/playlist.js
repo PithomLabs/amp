@@ -50,7 +50,28 @@ export function initPlaylist(state, emit, on) {
                     ${meta ? `<span class="song-meta">${escapeHtml(meta)}</span>` : ''}
                 </div>
                 ${statusDot}
+                <button class="btn-delete-song icon-btn" title="Delete song">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+                        <path d="M10 11v6"/><path d="M14 11v6"/>
+                    </svg>
+                </button>
             `;
+
+            li.querySelector('.btn-delete-song').addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (!confirm(`Delete "${title}" from library?`)) return;
+                const resp = await fetch(`/api/songs/${song.id}`, { method: 'DELETE' });
+                if (resp.ok) {
+                    state.songs = state.songs.filter(s => s.id !== song.id);
+                    state.filteredSongs = state.filteredSongs.filter(s => s.id !== song.id);
+                    renderPlaylist(state.filteredSongs);
+                    if (state.currentSong && state.currentSong.id === song.id) {
+                        emit('amp:song-deleted', { songId: song.id });
+                    }
+                }
+            });
 
             li.addEventListener('click', () => {
                 emit('amp:play-song', { song, index: idx });
@@ -85,6 +106,20 @@ export function initPlaylist(state, emit, on) {
         });
         const activeLi = playlistEl.querySelector('.playlist-item.active');
         if (activeLi) activeLi.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    on('amp:song-deleted', ({ songId }) => {
+        state.songs = state.songs.filter(s => s.id !== songId);
+        state.filteredSongs = state.filteredSongs.filter(s => s.id !== songId);
+        renderPlaylist(state.filteredSongs);
+    });
+
+    on('amp:lyrics-deleted', ({ songId }) => {
+        const song = state.songs.find(s => s.id === songId);
+        if (song) {
+            song.lyricsStatus = '';
+            renderPlaylist(state.filteredSongs);
+        }
     });
 
     on('amp:folder-selected', () => loadSongs());

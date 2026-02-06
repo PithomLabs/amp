@@ -54,4 +54,11 @@ git tag -a v0.1.0 -m "initial commit"
 git tag -a v0.1.1 -m "display tags as genre"
 git tag -a v0.1.2 -m "sync timed lyrics"
 git tag -a v0.1.3 -m "import lrclib url"
+git tag -a v0.1.4 -m "delete song and lyrics"
 git push origin --tags
+
+
+
+----
+import URL
+https://lrclib.net/api/search?q=gusto+zack+tabudlo
