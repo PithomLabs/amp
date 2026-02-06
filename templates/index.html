@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AMP</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <header class="header-bar">
+        <div class="header-left">
+            <h1 class="app-title">AMP</h1>
+        </div>
+        <div class="header-right">
+            <button id="theme-toggle" class="icon-btn" title="Toggle theme">
+                <svg class="icon icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+                <svg class="icon icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+            <button id="folder-btn" class="icon-btn" title="Select folder">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </button>
+        </div>
+    </header>
+
+    <main class="split-container">
+        <section id="lyrics-panel" class="panel lyrics-panel">
+            <div class="panel-content" id="lyrics-content">
+                <div class="empty-state">
+                    <p>Select a song to view lyrics</p>
+                </div>
+            </div>
+            <div id="lyrics-actions" class="lyrics-actions hidden">
+                <button id="btn-approve" class="btn btn-approve" title="Approve lyrics">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+                    Approve
+                </button>
+                <button id="btn-reject" class="btn btn-reject" title="Reject lyrics">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+                    Reject
+                </button>
+                <button id="btn-edit" class="btn btn-edit" title="Edit lyrics">
+                    <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                    Edit
+                </button>
+            </div>
+        </section>
+
+        <div id="divider" class="divider"></div>
+
+        <section id="playlist-panel" class="panel playlist-panel">
+            <div class="panel-header">
+                <input type="text" id="search-input" placeholder="Search songs..." class="search-input">
+            </div>
+            <ul id="playlist" class="playlist">
+                <li class="empty-state"><p>Select a folder to load music</p></li>
+            </ul>
+        </section>
+    </main>
+
+    <div id="tag-bar" class="tag-bar"></div>
+
+    <footer class="player-controls">
+        <div class="seek-bar-container">
+            <input type="range" id="seek-bar" class="seek-bar" min="0" max="1000" value="0" step="1">
+        </div>
+        <div class="controls-row">
+            <div class="controls-left">
+                <button id="btn-prev" class="icon-btn" title="Previous">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6l8.5 6V6z"/></svg>
+                </button>
+                <button id="btn-play" class="icon-btn play-btn" title="Play">
+                    <svg class="icon icon-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                    <svg class="icon icon-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>
+                </button>
+                <button id="btn-next" class="icon-btn" title="Next">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+            </div>
+            <div class="controls-center">
+                <span id="time-current">0:00</span>
+                <span class="time-separator">/</span>
+                <span id="time-total">0:00</span>
+            </div>
+            <div class="controls-right">
+                <button id="btn-shuffle" class="icon-btn" title="Shuffle">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 3 21 3 21 8"/><line x1="4" y1="20" x2="21" y2="3"/><polyline points="21 16 21 21 16 21"/><line x1="15" y1="15" x2="21" y2="21"/><line x1="4" y1="4" x2="9" y2="9"/></svg>
+                </button>
+                <span id="now-playing" class="now-playing"></span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Folder modal -->
+    <div id="folder-modal" class="modal hidden">
+        <div class="modal-backdrop"></div>
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2>Select Music Folder</h2>
+                <button class="modal-close">&times;</button>
+            </div>
+            <div id="folder-breadcrumbs" class="breadcrumbs"></div>
+            <ul id="folder-list" class="folder-list"></ul>
+            <div class="modal-footer">
+                <button id="folder-select-btn" class="btn btn-primary">Select This Folder</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tag popover -->
+    <div id="tag-popover" class="popover hidden">
+        <div class="popover-header">Tags</div>
+        <div id="popover-tags" class="popover-tags"></div>
+        <input type="text" id="popover-tag-input" placeholder="Add tag..." class="popover-input">
+    </div>
+
+    <script type="module" src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,49 @@
+package server
+
+import (
+	"database/sql"
+	"net/http"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+
+	"amp/internal/handler"
+)
+
+func NewRouter(db *sql.DB) *chi.Mux {
+	r := chi.NewRouter()
+	r.Use(middleware.Logger)
+	r.Use(middleware.Recoverer)
+	r.Use(middleware.Compress(5))
+
+	h := handler.New(db)
+
+	r.Get("/", h.ServeIndex)
+
+	fileServer := http.FileServer(http.Dir("./static"))
+	r.Handle("/static/*", http.StripPrefix("/static/", fileServer))
+
+	r.Route("/api", func(r chi.Router) {
+		r.Get("/folders/browse", h.BrowseFolders)
+		r.Post("/folders/select", h.SelectFolder)
+
+		r.Get("/songs", h.ListSongs)
+		r.Route("/songs/{id}", func(r chi.Router) {
+			r.Get("/", h.GetSong)
+			r.Get("/stream", h.StreamSong)
+			r.Get("/lyrics", h.GetLyrics)
+			r.Post("/lyrics/fetch", h.FetchLyrics)
+			r.Put("/lyrics/approve", h.ApproveLyrics)
+			r.Put("/lyrics/reject", h.RejectLyrics)
+			r.Put("/lyrics", h.EditLyrics)
+			r.Post("/tags", h.AddSongTag)
+			r.Delete("/tags/{tagId}", h.RemoveSongTag)
+		})
+
+		r.Get("/tags", h.ListTags)
+		r.Post("/tags", h.CreateTag)
+		r.Delete("/tags/{id}", h.DeleteTag)
+	})
+
+	return r
+}
