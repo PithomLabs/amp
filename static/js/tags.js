@@ -21,31 +21,31 @@ export function initTags(state, emit, on) {
         tagBar.innerHTML = '';
         if (allTags.length === 0) return;
 
-        const order = ['genre', 'artist', 'decade', 'custom'];
-        for (const cat of order) {
-            const catTags = allTags.filter(t => t.category === cat);
-            for (const tag of catTags) {
-                const pill = document.createElement('span');
-                pill.className = 'tag-pill';
-                pill.dataset.category = tag.category;
-                pill.dataset.id = tag.id;
-                if (state.activeTags.has(tag.id)) pill.classList.add('active');
+        // Only show genre tags
+        const genreTags = allTags.filter(t => t.category === 'genre');
+        for (const tag of genreTags) {
+            const pill = document.createElement('span');
+            pill.className = 'tag-pill';
+            pill.dataset.category = tag.category;
+            pill.dataset.id = tag.id;
+            if (state.activeTags.has(tag.id)) pill.classList.add('active');
 
-                pill.innerHTML = `${escapeHtml(tag.name)} <span class="tag-count">${tag.count || 0}</span>`;
+            pill.innerHTML = `${escapeHtml(tag.name)} <span class="tag-count">${tag.count || 0}</span>`;
 
-                pill.addEventListener('click', () => {
-                    if (state.activeTags.has(tag.id)) {
-                        state.activeTags.delete(tag.id);
-                        pill.classList.remove('active');
-                    } else {
-                        state.activeTags.add(tag.id);
-                        pill.classList.add('active');
-                    }
-                    emit('amp:filter-changed', { activeTags: state.activeTags });
-                });
+            pill.addEventListener('click', () => {
+                if (state.activeTags.has(tag.id)) {
+                    // Deselect: show all songs
+                    state.activeTags.clear();
+                } else {
+                    // Single-select: clear previous, select this one
+                    state.activeTags.clear();
+                    state.activeTags.add(tag.id);
+                }
+                renderTagBar(); // re-render to update active states
+                emit('amp:filter-changed', { activeTags: state.activeTags });
+            });
 
-                tagBar.appendChild(pill);
-            }
+            tagBar.appendChild(pill);
         }
     }
 
